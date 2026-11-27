@@ -334,6 +334,13 @@ export class CharacterController {
   private orbitPanning = false
   /** A host-applied framing preset owns the camera; suppresses head reframing. */
   private cameraPresetPinned = false
+  /** Last host framing preset, re-applied around the actual head once a VRM loads. */
+  private lastCameraPreset: {
+    distanceM?: number
+    heightM?: number
+    pitchRad?: number
+    fovDeg?: number
+  } | null = null
   /**
    * After locomotion, stand still this long then ease facing back to the user
    * (loco yaw 0 — gaze aims at the camera).
@@ -3018,6 +3025,7 @@ export class CharacterController {
     // Once a host applies a framing it stays pinned, so a later VRM head-load
     // reframe cannot silently undo it. `null` clears the pin (back to default).
     this.cameraPresetPinned = pose != null
+    this.lastCameraPreset = pose ?? null
     const snap = this.loco.snapshot()
     const distance =
       Number.isFinite(pose?.distanceM) && (pose!.distanceM as number) > 0.4
@@ -3032,17 +3040,24 @@ export class CharacterController {
     // (not the head bone) decide the framing. This is what must survive the
     // post-load `frameOrbitOnHead()` call — the host re-applies the preset once
     // the VRM is ready, and it owns the focus height from then on.
-    const focusY = height - distance * Math.tan(pitch)
+    //
+    // When the VRM is already loaded, center on its actual head instead of the
+    // preset's fixed height: the presets assume a ~1.7 m avatar, so a smaller or
+    // larger rig would otherwise sit off-center. Distance/pitch/FOV (the zoom)
+    // are unchanged.
+    const headY = this.headWorldY()
+    const focusY = headY ?? height - distance * Math.tan(pitch)
+    const cameraHeight = focusY + distance * Math.tan(pitch)
     this.orbitFocusY = focusY
     this.orbitPanning = false
     this.camera.fov = THREE.MathUtils.clamp(fov, 10, 90)
     this.camera.updateProjectionMatrix()
-    this.camera.position.set(snap.x, height, snap.z + distance)
+    this.camera.position.set(snap.x, cameraHeight, snap.z + distance)
     if (this.controls) {
       this.controls.target.set(snap.x, focusY, snap.z)
       this.controls.update()
     }
-    this.logger.info?.('[character-kit] camera preset applied', { distance, height, fov })
+    this.logger.info?.('[character-kit] camera preset applied', { distance, height, fov, focusY })
   }
 
   /**
@@ -3073,28 +3088,60 @@ export class CharacterController {
   }
 
   /**
+   * World Y of the avatar's head (eyes-ish), or 90% of its bounding box when the
+   * rig has no humanoid head bone. Null until a VRM is loaded.
+   */
+  private headWorldY(): number | null {
+    if (!this.vrm) return null
+    this.rig.updateMatrixWorld(true)
+    const head = this.vrm.humanoid?.getNormalizedBoneNode('head')
+    if (head) {
+      const p = new THREE.Vector3()
+      head.getWorldPosition(p)
+      if (Number.isFinite(p.y) && p.y > 0.4) return p.y
+    }
+    const box = new THREE.Box3().setFromObject(this.vrm.scene)
+    if (box.max.y > box.min.y) return box.min.y + (box.max.y - box.min.y) * 0.9
+    return null
+  }
+
+  /**
    * Point the orbit target at the VRM head (eyes-ish) and lift the camera by
    * the same delta so zoom-in frames the face instead of the chest.
    */
   private frameOrbitOnHead(): void {
     if (!this.vrm || this.embedded) return
-    // A host-applied framing preset owns the focus height; re-framing on head
-    // load would clobber a face/full-body shot. The host re-applies the preset
-    // after the VRM is ready, so skip while one is pinned.
-    if (this.cameraPresetPinned) return
-    this.rig.updateMatrixWorld(true)
-    let focusY = this.orbitFocusY
-    const head = this.vrm.humanoid?.getNormalizedBoneNode('head')
-    if (head) {
-      const p = new THREE.Vector3()
-      head.getWorldPosition(p)
-      if (Number.isFinite(p.y) && p.y > 0.4) focusY = p.y
-    } else {
-      const box = new THREE.Box3().setFromObject(this.vrm.scene)
-      if (box.max.y > box.min.y) {
-        focusY = box.min.y + (box.max.y - box.min.y) * 0.9
+    const headY = this.headWorldY()
+    // A host-applied framing preset owns the distance/pitch/FOV, but its fixed
+    // height assumes a ~1.7 m avatar. Re-center the pinned preset on the actual
+    // head so a smaller/larger rig is centered at the same zoom.
+    if (this.cameraPresetPinned && this.lastCameraPreset) {
+      const distance =
+        Number.isFinite(this.lastCameraPreset.distanceM) &&
+        (this.lastCameraPreset.distanceM as number) > 0.4
+          ? (this.lastCameraPreset.distanceM as number)
+          : 2.2
+      const pitch = Number.isFinite(this.lastCameraPreset.pitchRad)
+        ? (this.lastCameraPreset.pitchRad as number)
+        : 0
+      const fov = Number.isFinite(this.lastCameraPreset.fovDeg)
+        ? (this.lastCameraPreset.fovDeg as number)
+        : this.camera.fov
+      const focusY = headY ?? this.orbitFocusY
+      const snap = this.loco.snapshot()
+      this.orbitFocusY = focusY
+      this.camera.fov = THREE.MathUtils.clamp(fov, 10, 90)
+      this.camera.updateProjectionMatrix()
+      this.camera.position.set(snap.x, focusY + distance * Math.tan(pitch), snap.z + distance)
+      if (this.controls) {
+        this.controls.target.set(snap.x, focusY, snap.z)
+        this.controls.update()
       }
+      this.logger.info?.('[character-kit] orbit focus head (preset)', { y: focusY })
+      return
     }
+    let focusY = this.orbitFocusY
+    if (headY != null) focusY = headY
     const prev = this.controls?.target.y ?? this.orbitFocusY
     const dy = focusY - prev
     this.orbitFocusY = focusY

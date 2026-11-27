@@ -69,6 +69,25 @@ export type FetchCachedOptions = {
 
 let nativeBackend: AvatarAssetCacheBackend | null = null
 
+/**
+ * Optional host-provided fetch for asset bytes.
+ *
+ * A desktop/webview renderer cannot fetch a cross-origin region URL directly
+ * (the region's CORS policy blocks it), so the host injects a fetch that routes
+ * through its main process. Browser clients leave this unset and use the global
+ * `fetch`.
+ */
+let assetFetch: typeof fetch | null = null
+
+/** Register a host fetch for avatar/VRM/picture bytes. Pass null to clear. */
+export function setAvatarAssetFetch(fetchFn: typeof fetch | null): void {
+  assetFetch = fetchFn
+}
+
+function resolveAssetFetch(): typeof fetch {
+  return assetFetch ?? fetch
+}
+
 /** Register a native FS cache backend (bridge). Pass null to clear. */
 export function setAvatarAssetCacheBackend(backend: AvatarAssetCacheBackend | null): void {
   nativeBackend = backend
@@ -368,7 +387,7 @@ export async function fetchCachedArrayBuffer(
   }
 
   return withAssetFetchRetries(url, async () => {
-    const res = await fetch(url)
+    const res = await resolveAssetFetch()(url)
     if (!res.ok) {
       throw new Error(`Failed to fetch ${url}: HTTP ${res.status}`)
     }
@@ -453,7 +472,7 @@ export async function loadCachedGltf(
   }
 
   return withAssetFetchRetries(url, async () => {
-    const res = await fetch(url)
+    const res = await resolveAssetFetch()(url)
     if (!res.ok) {
       throw new Error(`Failed to fetch ${url}: HTTP ${res.status}`)
     }

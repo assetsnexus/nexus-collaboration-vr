@@ -845,10 +845,23 @@ export class SceneRoom {
     const world = occupantId ? this.worldPosition(occupantId) : null
     const x = world?.x ?? 0
     const z = world?.z ?? 0
-    const focusY = height - distance * Math.tan(pitch)
+    // Center on the occupant's actual head when known: the preset's fixed height
+    // assumes a ~1.7 m avatar, so a smaller/larger rig would otherwise sit
+    // off-center. Distance/pitch/FOV (the zoom) are unchanged.
+    let headY: number | null = null
+    if (occupantId) {
+      const avatar = this.avatars.get(occupantId)
+      const head = avatar?.controller.getVrm()?.humanoid?.getNormalizedBoneNode('head')
+      if (head) {
+        head.getWorldPosition(_headWorld)
+        if (Number.isFinite(_headWorld.y) && _headWorld.y > 0.4) headY = _headWorld.y
+      }
+    }
+    const focusY = headY ?? height - distance * Math.tan(pitch)
+    const cameraHeight = focusY + distance * Math.tan(pitch)
     this.camera.fov = THREE.MathUtils.clamp(fov, 10, 90)
     this.camera.updateProjectionMatrix()
-    this.camera.position.set(x, height, z + distance)
+    this.camera.position.set(x, cameraHeight, z + distance)
     if (this.controls) {
       this.controls.target.set(x, focusY, z)
       this.controls.update()
@@ -857,6 +870,7 @@ export class SceneRoom {
       distance,
       height,
       fov,
+      focusY,
       occupantId: occupantId ?? null,
     })
   }

@@ -72,6 +72,7 @@ export {
   fetchCachedPictureObjectUrl,
   loadCachedGltf,
   setAvatarAssetCacheBackend,
+  setAvatarAssetFetch,
   avatarAssetCacheKey,
   shouldStoreAvatarAsset,
   shouldPersistAssetUrl,
