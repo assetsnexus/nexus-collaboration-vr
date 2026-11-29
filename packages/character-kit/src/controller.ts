@@ -382,7 +382,9 @@ export class CharacterController {
     this.theme = resolve3DTheme(options.theme)
 
     if (!this.embedded) {
-      this.scene.background = new THREE.Color(this.theme.background)
+      this.scene.background = new THREE.Color(
+        options.theme ? this.theme.background : options.background ?? this.theme.background,
+      )
     }
 
     const w = canvas.clientWidth || 640
