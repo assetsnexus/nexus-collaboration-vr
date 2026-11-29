@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { SceneClient } from '@nexus/scene-client'
 import { SceneRoomCanvas } from '@nexus/character-react'
-import type { SceneRoom } from '@nexus/character-kit'
+import type { Nexus3DTheme, Nexus3DThemeName, SceneRoom } from '@nexus/character-kit'
 import type { SceneRoomOccupant } from './scene-occupant-ref.js'
 import { applyRobotJointsFromSceneFrame } from './robots-bridge.js'
 import type { SceneGraphRef } from './scene-graph-ref.js'
@@ -20,6 +20,8 @@ export type ClusterRoomViewerProps = {
   sceneGraph?: SceneGraphRef | null
   /** Smartphone VR glasses mode (default on). */
   phoneVrEnabled?: boolean
+  /** 3D stage theme (dark/light); follows the host palette. */
+  theme?: Nexus3DThemeName | Nexus3DTheme
   onVrShellRequest?: (action: 'lockLandscape' | 'unlockOrientation') => void
   /**
    * Receives the live {@link SceneRoom} once the 3D stage is ready (and `null` on
@@ -37,6 +39,7 @@ export function ClusterRoomViewer({
   robotSceneLayer,
   sceneGraph,
   phoneVrEnabled = true,
+  theme,
   onVrShellRequest,
   onRoomReady,
 }: ClusterRoomViewerProps) {
@@ -100,6 +103,7 @@ export function ClusterRoomViewer({
         occupants={occupants}
         gestureManifestUrl={gestureManifestUrl}
         phoneVrEnabled={phoneVrEnabled}
+        theme={theme}
         phoneVrScopeKey={`cluster:${roomId}`}
         onRoomReady={onRoomReady}
         onVrShellRequest={onVrShellRequest}

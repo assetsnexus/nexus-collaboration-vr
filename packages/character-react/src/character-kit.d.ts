@@ -9,6 +9,7 @@ declare module '@nexus/character-kit' {
 
   export type CompanionHostOptions = {
     background?: number
+    theme?: Nexus3DThemeName | Nexus3DTheme
     orbitControls?: boolean
     pointerLook?: boolean
     bodyFollowCamera?: boolean
@@ -19,6 +20,21 @@ declare module '@nexus/character-kit' {
   }
 
   export type EmbodimentFace = 'public' | 'owner'
+
+  export type Nexus3DThemeName = 'dark' | 'light'
+  export type Nexus3DTheme = {
+    name: Nexus3DThemeName
+    background: number
+    gridMajor: number
+    gridMinor: number
+    keyColor: number
+    keyIntensity: number
+    ambientColor: number
+    ambientIntensity: number
+    hemiSky: number
+    hemiGround: number
+    hemiIntensity: number
+  }
 
   export type EmbodimentRoutineName = 'greeting' | 'farewell' | 'onListen' | 'onThink'
 
@@ -143,6 +159,9 @@ declare module '@nexus/character-kit' {
 
   export class CompanionHost {
     constructor(canvas: HTMLCanvasElement, options?: CompanionHostOptions)
+    /** Switch the stage background/grid/lights (dark ↔ light). */
+    setTheme(value: Nexus3DThemeName | Nexus3DTheme): void
+    getTheme(): Nexus3DTheme
     load(opts: {
       vrmUrl: string
       gestureManifestUrl?: string
@@ -289,6 +308,7 @@ declare module '@nexus/character-kit' {
 
   export type SceneRoomOptions = {
     background?: number
+    theme?: Nexus3DThemeName | Nexus3DTheme
     maxPixelRatio?: number
     orbitControls?: boolean
     pointerLook?: boolean
@@ -351,6 +371,9 @@ declare module '@nexus/character-kit' {
 
   export class SceneRoom {
     constructor(canvas: HTMLCanvasElement, options?: SceneRoomOptions)
+    /** Switch the room background/grid/lights (dark ↔ light). */
+    setTheme(value: Nexus3DThemeName | Nexus3DTheme): void
+    getTheme(): Nexus3DTheme
     setOccupants(occupants: SceneRoomOccupant[]): Promise<void>
     getAvatar(id: string): SceneRoomAvatarHandle | null
     runToolCall(id: string, name: string, args?: Record<string, unknown>): Promise<ToolResult>

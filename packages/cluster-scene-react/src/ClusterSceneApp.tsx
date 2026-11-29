@@ -5,6 +5,7 @@ import { AskAgentToJoin, type AskAgentToJoinProps } from './AskAgentToJoin.js'
 import type { SceneClient } from '@nexus/scene-client'
 import type { SceneRoomOccupant } from './scene-occupant-ref.js'
 import type { RobotSceneLayerRef } from './ClusterRoomViewer.js'
+import type { Nexus3DTheme, Nexus3DThemeName } from '@nexus/character-kit'
 import type { SceneGraphRef } from './scene-graph-ref.js'
 
 export type ClusterSceneAppProps = {
@@ -23,6 +24,8 @@ export type ClusterSceneAppProps = {
   /** Pre-select a cluster (id or roomId) when opening from a deep link / host route. */
   initialClusterId?: string | null
   phoneVrEnabled?: boolean
+  /** 3D stage theme (dark/light); follows the host palette. */
+  theme?: Nexus3DThemeName | Nexus3DTheme
   onVrShellRequest?: (action: 'lockLandscape' | 'unlockOrientation') => void
 }
 
@@ -41,6 +44,7 @@ export function ClusterSceneApp({
   listFilters,
   initialClusterId,
   phoneVrEnabled = true,
+  theme,
   onVrShellRequest,
 }: ClusterSceneAppProps) {
   const [selected, setSelected] = useState<ClusterSummary | null>(null)
@@ -101,6 +105,7 @@ export function ClusterSceneApp({
               robotSceneLayer={robotSceneLayer}
               sceneGraph={sceneGraph}
               phoneVrEnabled={phoneVrEnabled}
+              theme={theme}
               onVrShellRequest={onVrShellRequest}
             />
             <section style={{ marginTop: 16 }}>

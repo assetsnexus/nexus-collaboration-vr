@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { VRMLoaderPlugin, VRMUtils, type VRM, VRMHumanBoneName } from '@pixiv/three-vrm'
 import { fetchCachedArrayBuffer, loadCachedGltf } from './asset-cache.js'
+import { resolve3DTheme, type Nexus3DTheme, type Nexus3DThemeName } from './scene-theme.js'
 import { vrmSceneIsRenderable } from './vrm-ready.js'
 import { loadVrmAnimations } from './vrma-loader.js'
 import {
@@ -324,6 +325,12 @@ export class CharacterController {
   private locoGaitLocked = false
   private locomotionOverrides: LocomotionClipOverrides = {}
   private grid: THREE.GridHelper | null = null
+  /** Key/ambient lights + grid colours are themeable at runtime. */
+  private theme: Nexus3DTheme = resolve3DTheme()
+  private keyLight: THREE.DirectionalLight | null = null
+  private ambientLight: THREE.AmbientLight | null = null
+  private readonly gridSize = 12
+  private readonly gridDivisions = 24
   private locoListeners = new Set<(moving: boolean) => void>()
   private lastLocoMoving = false
   private turnRemainingRad = 0
@@ -372,9 +379,10 @@ export class CharacterController {
     this.sceneRegistry = options.embed?.sceneRegistry ?? new SceneRegistry()
     this.ownsSceneFx = !options.embed?.sceneFx
     this.sceneFx = options.embed?.sceneFx ?? new SceneObjectLayer()
+    this.theme = resolve3DTheme(options.theme)
 
     if (!this.embedded) {
-      this.scene.background = new THREE.Color(options.background ?? 0x1a1c1e)
+      this.scene.background = new THREE.Color(this.theme.background)
     }
 
     const w = canvas.clientWidth || 640
@@ -425,11 +433,21 @@ export class CharacterController {
       this.renderer?.setPixelRatio(Math.min(window.devicePixelRatio, this.maxPixelRatio))
       if (this.renderer) this.renderer.outputColorSpace = THREE.SRGBColorSpace
 
-      const light = new THREE.DirectionalLight(0xffffff, 1.1)
+      const light = new THREE.DirectionalLight(this.theme.keyColor, this.theme.keyIntensity)
       light.position.set(1.5, 2.5, 2)
+      this.keyLight = light
       this.scene.add(light)
-      this.scene.add(new THREE.AmbientLight(0xffffff, 0.45))
-      this.grid = new THREE.GridHelper(12, 24, 0x2a333d, 0x1a222a)
+      this.ambientLight = new THREE.AmbientLight(
+        this.theme.ambientColor,
+        this.theme.ambientIntensity,
+      )
+      this.scene.add(this.ambientLight)
+      this.grid = new THREE.GridHelper(
+        this.gridSize,
+        this.gridDivisions,
+        this.theme.gridMajor,
+        this.theme.gridMinor,
+      )
       this.grid.position.y = 0
       this.scene.add(this.grid)
     }
@@ -3961,6 +3979,46 @@ export class CharacterController {
         this.sceneFx.sync(obj)
       }
       this.sceneFx.tick(now, new Map(this.sceneRegistry.all().map((o) => [o.id, o])))
+    }
+  }
+
+  /** Current 3D theme (background, grid, lights). */
+  getTheme(): Nexus3DTheme {
+    return this.theme
+  }
+
+  /**
+   * Switch the stage between the dark and light presets (or a custom theme)
+   * without rebuilding the controller. Embedded guests have no lights/background
+   * of their own, so only the host that owns the scene applies it.
+   */
+  setTheme(value: Nexus3DThemeName | Nexus3DTheme): void {
+    this.theme = resolve3DTheme(value)
+    if (this.embedded) return
+    const background = this.scene.background
+    if (background instanceof THREE.Color) background.setHex(this.theme.background)
+    if (this.keyLight) {
+      this.keyLight.color.setHex(this.theme.keyColor)
+      this.keyLight.intensity = this.theme.keyIntensity
+    }
+    if (this.ambientLight) {
+      this.ambientLight.color.setHex(this.theme.ambientColor)
+      this.ambientLight.intensity = this.theme.ambientIntensity
+    }
+    if (this.grid) {
+      this.scene.remove(this.grid)
+      this.grid.geometry.dispose()
+      const material = this.grid.material
+      if (Array.isArray(material)) for (const m of material) m.dispose()
+      else material.dispose()
+      this.grid = new THREE.GridHelper(
+        this.gridSize,
+        this.gridDivisions,
+        this.theme.gridMajor,
+        this.theme.gridMinor,
+      )
+      this.grid.position.y = 0
+      this.scene.add(this.grid)
     }
   }
 

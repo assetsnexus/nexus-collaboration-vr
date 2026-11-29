@@ -5,6 +5,8 @@ import {
   type AvatarAssetLoadProgress,
   type CompanionClothesInput,
   type CompanionHostOptions,
+  type Nexus3DTheme,
+  type Nexus3DThemeName,
   type RendererStatusListener,
 } from '@nexus/character-kit'
 import { AvatarLoadProgressBars } from './AvatarLoadProgressBars.js'
@@ -27,6 +29,8 @@ export type CompanionCanvasProps = {
   className?: string
   style?: React.CSSProperties
   hostOptions?: Omit<CompanionHostOptions, 'logger'>
+  /** 3D stage theme (dark/light); follows the host palette. */
+  theme?: Nexus3DThemeName | Nexus3DTheme
   onHostReady?: (host: CompanionHost | null) => void
   /** Catalog gate for `vrmUrl` (owner preview may set previewUnverified via hostOptions path). */
   validationStatus?: string | null
@@ -49,6 +53,7 @@ export function CompanionCanvas({
   className,
   style,
   hostOptions,
+  theme,
   onHostReady,
   validationStatus,
   previewUnverified,
@@ -72,7 +77,7 @@ export function CompanionCanvas({
     const host = new CompanionHost(canvas, {
       orbitControls: true,
       pointerLook: true,
-      background: 0x12171c,
+      theme,
       ...hostOptions,
     })
     hostRef.current = host
@@ -91,6 +96,11 @@ export function CompanionCanvas({
       setLoadProgress(emptyAvatarAssetLoadProgress())
     }
   }, [hostOptions])
+
+  // Switch the stage palette without rebuilding the WebGL host.
+  useEffect(() => {
+    hostRef.current?.setTheme(theme ?? 'dark')
+  }, [theme, hostTick])
 
   useEffect(() => {
     const host = hostRef.current

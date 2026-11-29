@@ -9,6 +9,8 @@ import {
   type SceneRoomOccupant,
   type SceneRoomOptions,
   type ToolResult,
+  type Nexus3DTheme,
+  type Nexus3DThemeName,
   type RendererStatusListener,
 } from '@nexus/character-kit'
 import { AvatarLoadProgressBars } from './AvatarLoadProgressBars.js'
@@ -100,6 +102,8 @@ export type CompanionSceneCanvasProps = {
   className?: string
   style?: CSSProperties
   roomOptions?: Omit<SceneRoomOptions, 'logger' | 'onPhoneVrStatus' | 'soloStage'>
+  /** 3D stage theme (dark/light); follows the host palette. */
+  theme?: Nexus3DThemeName | Nexus3DTheme
   onHostReady?: (host: CompanionSceneHost | null) => void
   /**
    * Optional WebGL renderer status feed (`ok` | `lost` | `restored` | `failed`).
@@ -137,6 +141,7 @@ export function CompanionSceneCanvas({
   className,
   style,
   roomOptions,
+  theme,
   onHostReady,
   onRendererStatus,
 }: CompanionSceneCanvasProps) {
@@ -162,7 +167,7 @@ export function CompanionSceneCanvas({
     const room = new SceneRoom(canvas, {
       orbitControls: true,
       pointerLook: true,
-      background: 0x12171c,
+      theme,
       soloStage: true,
       gestureManifestUrl: presenceRef.current?.gestureManifestUrl,
       ...roomOptions,
@@ -187,6 +192,11 @@ export function CompanionSceneCanvas({
     // The room is created once; presence changes sync occupants below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [roomOptions])
+
+  // Switch the stage palette without rebuilding the room.
+  useEffect(() => {
+    roomRef.current?.setTheme(theme ?? 'dark')
+  }, [theme])
 
   useEffect(() => {
     const room = roomRef.current

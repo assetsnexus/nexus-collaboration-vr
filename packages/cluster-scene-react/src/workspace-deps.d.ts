@@ -6,6 +6,8 @@ declare module '@nexus/character-react' {
     style?: React.CSSProperties
     phoneVrEnabled?: boolean
     phoneVrScopeKey?: string
+    /** 3D stage theme (dark/light). */
+    theme?: import('@nexus/character-kit').Nexus3DThemeName | import('@nexus/character-kit').Nexus3DTheme
     onRoomReady?: (room: import('@nexus/character-kit').SceneRoom | null) => void
     onPhoneVrStatus?: (status: unknown) => void
     onVrShellRequest?: (action: 'lockLandscape' | 'unlockOrientation') => void

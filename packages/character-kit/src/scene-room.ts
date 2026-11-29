@@ -57,9 +57,13 @@ import {
   type AvatarAssetLoadProgress,
   type AvatarAssetLoadProgressListener,
 } from './load-progress.js'
+import { resolve3DTheme, type Nexus3DTheme, type Nexus3DThemeName } from './scene-theme.js'
 
 export interface SceneRoomOptions {
+  /** Legacy explicit background; `theme` wins when set. */
   background?: number
+  /** 3D scene theme preset or custom colours (dark/light). */
+  theme?: Nexus3DThemeName | Nexus3DTheme
   maxPixelRatio?: number
   orbitControls?: boolean
   pointerLook?: boolean
@@ -142,7 +146,6 @@ interface PlaceholderState {
   marker: StandInMarker
 }
 
-const DEFAULT_BG = 0x12171c
 const DEFAULT_SPACING = 1.25
 const LABEL_CLEARANCE = 0.28
 const HEAD_LABEL_LIFT = 0.85
@@ -164,6 +167,13 @@ export class SceneRoom {
   private unsubRendererStatus: (() => void) | null = null
   /** Pixel-ratio cap so a post-restore resize re-applies the same value. */
   private readonly maxPixelRatio: number
+  private theme: Nexus3DTheme = resolve3DTheme()
+  private keyLight: THREE.DirectionalLight | null = null
+  private ambientLight: THREE.AmbientLight | null = null
+  private hemiLight: THREE.HemisphereLight | null = null
+  private grid: THREE.GridHelper | null = null
+  private readonly gridSize = 16
+  private readonly gridDivisions = 32
 
   private readonly clock = new THREE.Clock()
   private readonly avatars = new Map<string, SceneRoomAvatarState>()
@@ -232,7 +242,10 @@ export class SceneRoom {
     }
 
     this.scene = new THREE.Scene()
-    this.scene.background = new THREE.Color(options.background ?? DEFAULT_BG)
+    this.theme = resolve3DTheme(options.theme)
+    this.scene.background = new THREE.Color(
+      options.theme ? this.theme.background : options.background ?? this.theme.background,
+    )
 
     const width = canvas.clientWidth || 640
     const height = canvas.clientHeight || 480
@@ -290,16 +303,30 @@ export class SceneRoom {
     }
     host.appendChild(this.labelLayer)
 
-    const key = new THREE.DirectionalLight(0xffffff, 1.15)
+    const key = new THREE.DirectionalLight(this.theme.keyColor, this.theme.keyIntensity)
     key.position.set(1.5, 2.8, 2.6)
+    this.keyLight = key
     this.scene.add(key)
-    this.scene.add(new THREE.AmbientLight(0xffffff, 0.55))
-    const fill = new THREE.HemisphereLight(0xd9ebff, 0x10151c, 0.55)
-    fill.position.set(0, 3, 0)
-    this.scene.add(fill)
+    this.ambientLight = new THREE.AmbientLight(
+      this.theme.ambientColor,
+      this.theme.ambientIntensity,
+    )
+    this.scene.add(this.ambientLight)
+    this.hemiLight = new THREE.HemisphereLight(
+      this.theme.hemiSky,
+      this.theme.hemiGround,
+      this.theme.hemiIntensity,
+    )
+    this.hemiLight.position.set(0, 3, 0)
+    this.scene.add(this.hemiLight)
 
-    const grid = new THREE.GridHelper(16, 32, 0x2a333d, 0x1a222a)
-    this.scene.add(grid)
+    this.grid = new THREE.GridHelper(
+      this.gridSize,
+      this.gridDivisions,
+      this.theme.gridMajor,
+      this.theme.gridMinor,
+    )
+    this.scene.add(this.grid)
     this.scene.add(this.sceneFx.group)
     for (const o of createBuiltinSceneObjects()) this.sceneRegistry.register(o)
 
@@ -1264,6 +1291,45 @@ export class SceneRoom {
     this.renderer.outputColorSpace = THREE.SRGBColorSpace
     this.camera.aspect = width / height
     this.camera.updateProjectionMatrix()
+  }
+
+  /** Current 3D theme (background, grid, lights). */
+  getTheme(): Nexus3DTheme {
+    return this.theme
+  }
+
+  /** Switch the room between the dark and light presets at runtime. */
+  setTheme(value: Nexus3DThemeName | Nexus3DTheme): void {
+    this.theme = resolve3DTheme(value)
+    const background = this.scene.background
+    if (background instanceof THREE.Color) background.setHex(this.theme.background)
+    if (this.keyLight) {
+      this.keyLight.color.setHex(this.theme.keyColor)
+      this.keyLight.intensity = this.theme.keyIntensity
+    }
+    if (this.ambientLight) {
+      this.ambientLight.color.setHex(this.theme.ambientColor)
+      this.ambientLight.intensity = this.theme.ambientIntensity
+    }
+    if (this.hemiLight) {
+      this.hemiLight.color.setHex(this.theme.hemiSky)
+      this.hemiLight.groundColor.setHex(this.theme.hemiGround)
+      this.hemiLight.intensity = this.theme.hemiIntensity
+    }
+    if (this.grid) {
+      this.scene.remove(this.grid)
+      this.grid.geometry.dispose()
+      const material = this.grid.material
+      if (Array.isArray(material)) for (const m of material) m.dispose()
+      else material.dispose()
+      this.grid = new THREE.GridHelper(
+        this.gridSize,
+        this.gridDivisions,
+        this.theme.gridMajor,
+        this.theme.gridMinor,
+      )
+      this.scene.add(this.grid)
+    }
   }
 
   dispose(): void {

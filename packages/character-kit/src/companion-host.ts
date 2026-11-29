@@ -113,6 +113,8 @@ export class CompanionHost {
   constructor(canvas: HTMLCanvasElement, options: CompanionHostOptions = {}) {
     this.logger = options.logger ?? console
     this.controller = new CharacterControllerImpl(canvas, {
+      theme: options.theme,
+      // `background` stays supported for hosts that pass an explicit hex.
       background: options.background ?? 0x12171c,
       orbitControls: options.orbitControls !== false,
       pointerLook: options.pointerLook !== false,
@@ -142,6 +144,15 @@ export class CompanionHost {
 
   getPresence() {
     return this.director.getPresence()
+  }
+
+  /** Switch the stage background/grid/lights (dark ↔ light). */
+  setTheme(value: Parameters<CharacterController['setTheme']>[0]): void {
+    this.controller.setTheme(value)
+  }
+
+  getTheme() {
+    return this.controller.getTheme()
   }
 
   /**

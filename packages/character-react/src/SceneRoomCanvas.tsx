@@ -5,6 +5,8 @@ import {
   type AvatarAssetLoadProgress,
   type SceneRoomOccupant,
   type SceneRoomOptions,
+  type Nexus3DTheme,
+  type Nexus3DThemeName,
   type PhoneVrStatus,
 } from '@nexus/character-kit'
 import { AvatarLoadProgressBars } from './AvatarLoadProgressBars.js'
@@ -17,6 +19,8 @@ export type SceneRoomCanvasProps = {
   className?: string
   style?: React.CSSProperties
   roomOptions?: Omit<SceneRoomOptions, 'logger' | 'onPhoneVrStatus'>
+  /** 3D stage theme (dark/light); follows the host palette. */
+  theme?: Nexus3DThemeName | Nexus3DTheme
   onRoomReady?: (room: SceneRoom | null) => void
   /** Show smartphone VR glasses controls (default true). */
   phoneVrEnabled?: boolean
@@ -31,6 +35,7 @@ export function SceneRoomCanvas({
   className,
   style,
   roomOptions,
+  theme,
   onRoomReady,
   phoneVrEnabled = true,
   phoneVrScopeKey = 'default',
@@ -58,7 +63,7 @@ export function SceneRoomCanvas({
     const next = new SceneRoom(canvas, {
       orbitControls: true,
       pointerLook: true,
-      background: 0x12171c,
+      theme,
       gestureManifestUrl,
       onPhoneVrStatus: (status) => onPhoneVrStatusRef.current?.(status),
       ...roomOptions,
@@ -76,6 +81,11 @@ export function SceneRoomCanvas({
       onRoomReadyRef.current?.(null)
     }
   }, [gestureManifestUrl, roomOptions])
+
+  // Switch the stage palette without rebuilding the room.
+  useEffect(() => {
+    roomRef.current?.setTheme(theme ?? 'dark')
+  }, [theme, room])
 
   useEffect(() => {
     const r = roomRef.current
